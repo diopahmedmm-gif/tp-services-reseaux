@@ -1,0 +1,15 @@
+acl "lan" { 127.0.0.1; 192.168.10.0/24; };
+
+options {
+    directory "/var/cache/bind";
+
+    listen-on { 127.0.0.1; 192.168.10.11; };
+    listen-on-v6 { none; };
+
+    // serveur secondaire : faisant autorite uniquement, pas de recursion
+    recursion no;
+    allow-query { lan; };
+    version "none";
+
+    allow-transfer { none; };
+};

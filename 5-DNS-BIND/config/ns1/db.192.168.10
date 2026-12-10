@@ -1,0 +1,15 @@
+$TTL 3600
+@       IN  SOA ns1.groupe10.lab. admin.groupe10.lab. (
+                2026121001  ; serial (AAAAMMJJNN)
+                3600        ; refresh
+                900         ; retry
+                604800      ; expire
+                3600 )      ; negative cache TTL
+
+@       IN  NS  ns1.groupe10.lab.
+@       IN  NS  ns2.groupe10.lab.
+
+5       IN  PTR dhcp.groupe10.lab.
+10      IN  PTR ns1.groupe10.lab.
+11      IN  PTR ns2.groupe10.lab.
+20      IN  PTR srv-web.groupe10.lab.

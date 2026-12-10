@@ -1,0 +1,26 @@
+acl "lan" { 127.0.0.1; 192.168.10.0/24; };
+
+options {
+    directory "/var/cache/bind";
+
+    listen-on { 127.0.0.1; 192.168.10.10; };
+    listen-on-v6 { none; };
+
+    // cache recursif limite au LAN, avec redirecteurs
+    recursion yes;
+    allow-recursion { lan; };
+    allow-query { lan; };
+    allow-query-cache { lan; };
+    forwarders { 1.1.1.1; 8.8.8.8; };
+    forward only;
+    dnssec-validation auto;
+
+    // ns1 a deux adresses (.5 et .10) : on impose .10 comme source des NOTIFY
+    notify-source 192.168.10.10;
+    transfer-source 192.168.10.10;
+
+    // masquer la version de BIND (requete CHAOS version.bind)
+    version "none";
+
+    allow-transfer { none; };
+};

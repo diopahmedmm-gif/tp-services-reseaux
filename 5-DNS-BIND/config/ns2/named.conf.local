@@ -1,0 +1,18 @@
+include "/etc/bind/transfer.key";
+
+// toutes les requetes vers ns1 sont signees avec la cle TSIG
+server 192.168.10.10 {
+    keys { transfer-key; };
+};
+
+zone "groupe10.lab" {
+    type secondary;
+    primaries { 192.168.10.10 key transfer-key; };
+    file "/var/cache/bind/db.groupe10.lab";
+};
+
+zone "10.168.192.in-addr.arpa" {
+    type secondary;
+    primaries { 192.168.10.10 key transfer-key; };
+    file "/var/cache/bind/db.192.168.10";
+};
