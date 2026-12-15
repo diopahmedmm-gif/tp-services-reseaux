@@ -571,6 +571,6 @@ Commandes utiles : `grep 'query:'` pour les requêtes, `grep 'denied'` pour les 
 - `config/kea/kea-dhcp4.conf` (mot de passe de la base remplacé par `<mot_de_passe_base_kea>`)
 - `config/transfer.key.exemple` (format de la clé TSIG, secret non publié)
 - `captures/` : 20 captures de l'écran de la VM Ubuntu, numérotées dans l'ordre du rapport
-- `Rapport_TP_DNS_BIND9_Diop_Dieme.pdf` (et `.docx`) : ce rapport mis en page, avec les captures (les captures larges sont sur des pages en paysage pour rester lisibles)
+- `Rapport_TP_DNS_BIND9_Diop_Dieme.pdf` (et `.docx`) : version condensée du rapport (11 pages, 13 captures sur 20 ; les captures larges sont en annexe, en paysage). Ce README garde les 20 captures et tous les détails.
 - `scripts/creer_client1.sh` : recrée le poste `client1`
 - `TP_DNS_BIND9_etapes.pdf` : fiche d'étapes d'un TP DNS précédent (zone `glsi.local`), avec commandes copiables
