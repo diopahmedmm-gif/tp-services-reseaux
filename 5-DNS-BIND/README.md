@@ -27,7 +27,7 @@ Conséquences à connaître :
 - `client1` est un vrai poste du point de vue du réseau (sa propre pile IP, sa MAC, son DHCP, son `resolv.conf`), mais il tourne sur la même VM que `ns1` et `dhcp`. Son trafic passe par le pont.
 - `ns1` et `dhcp` partagent une VM : le serveur DHCP répond avec l'identifiant `192.168.10.5`, BIND écoute sur `192.168.10.10`.
 - `srv-web` offre le SSH et le noVNC déjà installés lors du TP VNC (service `novnc` sur le port 6080, VNC sur 5902).
-- Le namespace `client1` ne survit pas à un redémarrage : `scripts/creer_client1.sh` le recrée (ce script reprend les commandes lancées à la main, il n'a pas été rejoué tel quel).
+- Le namespace `client1` ne survit pas à un redémarrage : `scripts/creer_client1.sh` le recrée (le script a été rejoué tel quel le 15 décembre, après un redémarrage de la VM : il a recréé `client1` et son bail DHCP).
 
 Mise en place du réseau sur Ubuntu : la carte `enp0s8` est devenue port d'un pont `br-lab` qui porte les adresses.
 
@@ -49,7 +49,7 @@ sudo nmcli con up "Wired connection 1"
 
 Les anciens fichiers de configuration ont été sauvegardés avant modification (`/root/bind.avant-tp-groupe10` sur les deux VM, `kea-dhcp4.conf.avant-groupe10` pour Kea).
 
-> **À propos des captures.** Les images du dossier `captures/` sont des **rendus de terminal** générés à partir des **sorties réelles** des commandes, enregistrées pendant le TP : ce ne sont pas des copies d'écran brutes. Le prompt `client1$` signifie que la commande a été lancée dans le namespace `client1` (`sudo ip netns exec client1 ...`) sur la VM Ubuntu ; `diopa@ubuntu` est la VM Ubuntu (ns1), `diopa@dieme` la VM Debian (ns2). Les messages et les durées sont ceux relevés ; seuls les secrets sont masqués (`<secret>`, `<mac>`), et quelques commandes longues sont abrégées par `...`.
+> **À propos des captures.** Les images du dossier `captures/` sont de **vraies captures de l'écran de la VM Ubuntu** (`VBoxManage controlvm ... screenshotpng`), recadrées sur la fenêtre du terminal. Les commandes y ont été tapées dans le terminal de la VM, et les résultats sont ceux qu'elles ont produits. Elles ont été **refaites le 15 décembre** : les serials (`20261215xx`), les heures et certaines durées diffèrent donc des sorties du 10 décembre citées dans le texte, le comportement restant le même. Les commandes du poste `client1` sont préfixées par `sudo ip netns exec client1` (elles s'exécutent dans son namespace sur la VM Ubuntu) ; pour ns2, les commandes passent par `ssh ... diopa@192.168.10.11`. Les secrets ne sont jamais affichés (la clé TSIG est masquée par `sed`, le secret passe par une variable shell). Deux captures reproduisent volontairement un état précédent : la figure 7 met `notify-source` en commentaire pour refaire apparaître l'échec du premier essai, et la figure 14 met `version` en commentaire le temps de montrer la version visible.
 
 ## 2. Cache récursif sur ns1
 
@@ -91,7 +91,7 @@ www.wikipedia.org.	6270	IN	CNAME	dyna.wikimedia.org.
 
 *Figure 1 : le même `dig` lancé deux fois depuis client1 (396 ms puis 1 ms).*
 
-**Lecture :** 396 ms la première fois (ns1 interroge les redirecteurs sur Internet), 1 ms la seconde (la réponse vient du cache de ns1). Le cache fait gagner environ un facteur 400 sur cette requête.
+**Lecture :** 396 ms la première fois (ns1 interroge les redirecteurs sur Internet), 1 ms la seconde (la réponse vient du cache de ns1). Le cache fait gagner environ un facteur 400 sur cette requête. Sur la capture (figure 1), refaite le 15 décembre avec le réseau des VM en NAT, les durées sont de 1444 ms puis 4 ms : les valeurs changent, le principe reste le même.
 
 ## 3. Zone directe `groupe10.lab`
 
@@ -176,7 +176,7 @@ RFB 003.008
 
 ![Figure 4](captures/04_ssh_novnc_par_nom.png)
 
-*Figure 4 : connexion SSH par nom, page noVNC servie (HTTP 200) et bannière VNC.*
+*Figure 4 : connexion SSH par nom, page noVNC servie (HTTP 200) et bannière VNC. Les adresses de `dieme` incluent `10.0.2.15` : ce jour-là, la carte « Internet » des VM était en NAT.*
 
 Le nom `ssh.groupe10.lab` est bien résolu via le CNAME, et le serveur voit la connexion venir de `192.168.10.30` (client1). Pour noVNC, nous avons vérifié que la page est servie (HTTP 200) et que le serveur VNC répond (bannière RFB) : nous n'avons pas ouvert de session graphique dans un navigateur.
 
@@ -271,7 +271,7 @@ Le bail est bien enregistré par Kea (API `lease4-get-all`) : `192.168.10.30`, M
 **Deux points pratiques.**
 
 - Le client DHCP habituel `dhclient` est confiné par AppArmor (il ne peut pas écrire ses fichiers de bail ni lancer un script personnalisé) et son script de configuration DNS dépend de `systemd-resolved`, absent du namespace. Nous avons donc utilisé `dhcpcd`, qui obtient l'adresse et les options normalement, et le `resolv.conf` du namespace (`/etc/netns/client1/resolv.conf`) a été écrit **à la main avec les valeurs reçues par DHCP**. Il n'a donc pas été écrit automatiquement par le client.
-- Au démarrage de la VM, Kea échouait parfois parce que MariaDB n'était pas encore prête. Un fichier `kea-dhcp4-server.service.d/mariadb.conf` (`After=` et `Requires=mariadb.service`) règle l'ordre de démarrage. Nous n'avons pas redémarré la VM pour le confirmer.
+- Au démarrage de la VM, Kea échouait parfois parce que MariaDB n'était pas encore prête. Un fichier `kea-dhcp4-server.service.d/mariadb.conf` (`After=` et `Requires=mariadb.service`) règle l'ordre de démarrage. Le 15 décembre, la VM Ubuntu a redémarré : Kea, MariaDB, BIND et `ufw` étaient actifs sans intervention.
 
 ## 6. Serveur secondaire ns2
 
@@ -312,7 +312,7 @@ zone groupe10.lab/IN: refused notify from non-primary: 192.168.10.5#44559
 
 ![Figure 7](captures/07_propagation_notify.png)
 
-*Figure 7 : modification de la zone sur ns1 : le notify part, mais ns2 reste à l'ancien serial (première tentative).*
+*Figure 7 : `notify-source` mis en commentaire pour reproduire l'échec : le notify part, ns2 le refuse (`refused notify from non-primary: 192.168.10.5`) et reste à l'ancien serial.*
 
 Explication : ns1 possède deux adresses sur le pont (.5 et .10) et envoyait ses notifications depuis **.5**, alors que ns2 n'accepte que le primaire **.10**. Correction dans les options de ns1 :
 
@@ -338,7 +338,7 @@ Ensuite, suppression de l'enregistrement `test` et serial `2026121003` : propaga
 
 ![Figure 8](captures/08_propagation_apres_correction.png)
 
-*Figure 8 : après la correction de `notify-source`, ns1 et ns2 sont au même serial et l'enregistrement de test a disparu des deux.*
+*Figure 8 : `notify-source` remis : ns2 accepte le notify et transfère la zone (avec la clé TSIG, déjà en place à ce stade du TP) ; après suppression du test et nouveau serial, ns1 et ns2 sont synchronisés.*
 
 ### Tentative d'AXFR depuis le client
 
@@ -389,7 +389,7 @@ Le **secret n'est pas publié** : `config/transfer.key.exemple` montre le format
 
 ![Figure 11](captures/11_tsig_cle.png)
 
-*Figure 11 : création de la clé TSIG et droits du fichier (secret masqué).*
+*Figure 11 : génération d'une clé (`demo-key`, pour montrer la commande), clé `transfer-key` réellement utilisée et droits du fichier ; le secret est masqué par `sed`.*
 
 Sur ns1, le transfert est limité à ceux qui possèdent la clé :
 
@@ -444,7 +444,7 @@ zone groupe10.lab/IN: transferred serial 2026121004: TSIG 'transfer-key'
 
 ![Figure 13](captures/13_tsig_secondaire_mise_a_jour.png)
 
-*Figure 13 : ns2 se met à jour au serial 2026121004 avec la clé TSIG.*
+*Figure 13 : après un nouveau serial (2026121503 sur la capture), ns2 reçoit le notify et met sa zone à jour avec la clé TSIG.*
 
 Ainsi, le transfert légitime (ns2) fonctionne avec la clé, le transfert sans clé est refusé. Nous avons dû passer la clé à `dig` avec `-y` : l'option `-k` fichier a répondu « permission denied » sur la lecture du fichier, cause non élucidée. Détail : le client dispose donc ici de la clé (c'est le principe : la clé fait office de mot de passe de transfert).
 
@@ -462,7 +462,7 @@ Ajout dans les options de ns1 et ns2 : `version "none";`
 
 ![Figure 14](captures/14_version_masquee.png)
 
-*Figure 14 : version de BIND avant et après `version "none";`.*
+*Figure 14 : version de ns1 visible quand `version` est en commentaire, puis `"none"` une fois la directive remise ; ns2 renvoie `"none"`.*
 
 ### 7.3 Filtrage du port 53 (TCP et UDP) avec `ufw`
 
@@ -505,19 +505,21 @@ Vérifications :
   5 SRC=192.168.2.112 DST=192.168.2.115 PROTO=UDP DPT=53
 ```
 
+Le 15 décembre, le PC n'était plus sur le même réseau que les VM (Wi-Fi différent, VM en NAT). Le test a donc été rejoué avec une **source simulée hors du LAN** : `client1` reçoit une adresse supplémentaire `192.168.99.2` et envoie ses requêtes avec `dig -b 192.168.99.2` vers ns1 et ns2 (figures 17 et 18). L'adresse est retirée ensuite.
+
 ![Figure 16](captures/16_ufw_lan_toujours_autorise.png)
 
 *Figure 16 : depuis le LAN (client1), UDP, TCP et ping fonctionnent toujours.*
 
-![Figure 17](captures/17_ufw_blocage_et_journal.png)
+![Figure 17](captures/17_ufw_blocage_hors_lan.png)
 
-*Figure 17 : depuis le PC (réseau 192.168.2.x), le port 53 est bloqué (TCP refusé, UDP sans réponse).*
+*Figure 17 : avec une source hors du LAN (192.168.99.2), UDP et TCP vers le port 53 de ns1 et de ns2 expirent ; la source du LAN (192.168.10.30) est toujours servie.*
 
 ![Figure 18](captures/18_ufw_journal_blocages.png)
 
-*Figure 18 : journal du noyau : paquets `UFW BLOCK` vers le port 53 sur ns1 et ns2.*
+*Figure 18 : journal du noyau : paquets `UFW BLOCK` venant de 192.168.99.2 vers le port 53 de ns1 (UDP et TCP) et de ns2 (UDP).*
 
-Limite : BIND n'écoute de toute façon pas sur ces adresses (`listen-on`), donc le test montre que le pare-feu bloque et journalise, pas qu'il protège seul un service ouvert.
+Limites : lors du test du 10 décembre depuis le PC, BIND n'écoutait de toute façon pas sur ces adresses (`listen-on`), donc il montrait que le pare-feu bloque et journalise, pas qu'il protège un service ouvert. Dans le rejeu des figures 17 et 18, la cible est l'adresse où BIND écoute (`192.168.10.10`) : la requête n'aboutit pas à cause du pare-feu. La source hors LAN reste toutefois **simulée** depuis `client1`, ce n'est pas une vraie machine d'un autre réseau.
 
 ### 7.4 Analyse des journaux
 
@@ -555,19 +557,19 @@ Commandes utiles : `grep 'query:'` pour les requêtes, `grep 'denied'` pour les 
 ## 8. Limites et remarques
 
 - **Machines simulées** : voir le tableau du paragraphe 1 (deux VM, `client1` dans un namespace). Le namespace est à recréer après un redémarrage.
-- **Pas de redémarrage de VM** pendant le TP : le démarrage automatique de BIND, Kea et du pare-feu n'a pas été vérifié par un reboot.
+- **Redémarrage** : la VM Ubuntu a redémarré le 15 décembre ; BIND, Kea, MariaDB et le pare-feu sont revenus seuls (seul le namespace `client1` ne persiste pas : il a été recréé avec le script). La VM Debian a été rallumée le même jour : BIND, SSH, noVNC, VNC et le pare-feu étaient actifs.
 - **Résolution du client** : `resolv.conf` de `client1` écrit à la main avec les valeurs reçues par DHCP (voir 5).
 - **noVNC** : page et serveur vérifiés par HTTP et bannière RFB, pas de session graphique ouverte.
 - **Pare-feu** : seul le port 53 est filtré (voir 7.3).
-- **Captures** : rendus de terminal des sorties réelles, pas des copies d'écran brutes (voir la note avant la partie 2).
+- **Captures** : vraies captures de l'écran de la VM Ubuntu, refaites le 15 décembre (voir la note avant la partie 2) ; elles ne montrent pas le PC Windows, et `client1` y est un namespace, pas une machine séparée.
 - **Débits** : un seul client simulé, quelques requêtes ; les durées de requête (396 ms puis 1 ms) sont indicatives.
 
 ## 9. Fichiers du dossier
 
-- `config/ns1/` : `named.conf.options`, `named.conf.local`, `db.groupe10.lab` (serial final 2026121004), `db.192.168.10`
+- `config/ns1/` : `named.conf.options`, `named.conf.local`, `db.groupe10.lab` (serial 2026121503), `db.192.168.10`
 - `config/ns2/` : `named.conf.options`, `named.conf.local`
 - `config/kea/kea-dhcp4.conf` (mot de passe de la base remplacé par `<mot_de_passe_base_kea>`)
 - `config/transfer.key.exemple` (format de la clé TSIG, secret non publié)
-- `captures/` : 20 images (rendus de terminal des sorties réelles, numérotées dans l'ordre du rapport)
+- `captures/` : 20 captures de l'écran de la VM Ubuntu, numérotées dans l'ordre du rapport
 - `scripts/creer_client1.sh` : recrée le poste `client1`
 - `TP_DNS_BIND9_etapes.pdf` : fiche d'étapes d'un TP DNS précédent (zone `glsi.local`), avec commandes copiables
