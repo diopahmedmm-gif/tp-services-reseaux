@@ -49,6 +49,8 @@ sudo nmcli con up "Wired connection 1"
 
 Les anciens fichiers de configuration ont été sauvegardés avant modification (`/root/bind.avant-tp-groupe10` sur les deux VM, `kea-dhcp4.conf.avant-groupe10` pour Kea).
 
+> **À propos des captures.** Les images du dossier `captures/` sont des **rendus de terminal** générés à partir des **sorties réelles** des commandes, enregistrées pendant le TP : ce ne sont pas des copies d'écran brutes. Le prompt `client1$` signifie que la commande a été lancée dans le namespace `client1` (`sudo ip netns exec client1 ...`) sur la VM Ubuntu ; `diopa@ubuntu` est la VM Ubuntu (ns1), `diopa@dieme` la VM Debian (ns2). Les messages et les durées sont ceux relevés ; seuls les secrets sont masqués (`<secret>`, `<mac>`), et quelques commandes longues sont abrégées par `...`.
+
 ## 2. Cache récursif sur ns1
 
 BIND9 était déjà installé (`sudo apt install bind9 bind9-utils bind9-dnsutils`). Configuration : récursion et requêtes limitées à une ACL `lan`, avec redirecteurs (fichier `config/ns1/named.conf.options`) :
@@ -84,6 +86,10 @@ www.wikipedia.org.	6270	IN	CNAME	dyna.wikimedia.org.
 ;; Query time: 1 msec
 ;; SERVER: 192.168.10.10#53(192.168.10.10) (UDP)
 ```
+
+![Figure 1](captures/01_cache_dig_deux_fois.png)
+
+*Figure 1 : le même `dig` lancé deux fois depuis client1 (396 ms puis 1 ms).*
 
 **Lecture :** 396 ms la première fois (ns1 interroge les redirecteurs sur Internet), 1 ms la seconde (la réponse vient du cache de ns1). Le cache fait gagner environ un facteur 400 sur cette requête.
 
@@ -145,6 +151,14 @@ $ dig ssh.groupe10.lab +short           ->  srv-web.groupe10.lab. / 192.168.10.2
 $ dig novnc.groupe10.lab +short         ->  srv-web.groupe10.lab. / 192.168.10.20
 ```
 
+![Figure 2](captures/02_named_checkzone.png)
+
+*Figure 2 : validation des deux zones avec `named-checkzone`.*
+
+![Figure 3](captures/03_dig_zone_directe.png)
+
+*Figure 3 : tests `dig` de la zone directe depuis client1 (SOA, NS, MX, TXT, A, CNAME).*
+
 **Connexion par nom** (depuis `client1`) : SSH vers `ssh.groupe10.lab` (clé temporaire dédiée au test, supprimée ensuite), et noVNC vers `novnc.groupe10.lab` :
 
 ```
@@ -159,6 +173,10 @@ Server: WebSockify Python/3.13.5
 $ (bannière VNC sur novnc.groupe10.lab:5902)
 RFB 003.008
 ```
+
+![Figure 4](captures/04_ssh_novnc_par_nom.png)
+
+*Figure 4 : connexion SSH par nom, page noVNC servie (HTTP 200) et bannière VNC.*
 
 Le nom `ssh.groupe10.lab` est bien résolu via le CNAME, et le serveur voit la connexion venir de `192.168.10.30` (client1). Pour noVNC, nous avons vérifié que la page est servie (HTTP 200) et que le serveur VNC répond (bannière RFB) : nous n'avons pas ouvert de session graphique dans un navigateur.
 
@@ -191,6 +209,10 @@ $ dig -x 192.168.10.10 +short   ->  ns1.groupe10.lab.
 $ dig -x 192.168.10.11 +short   ->  ns2.groupe10.lab.
 $ dig -x 192.168.10.20 +short   ->  srv-web.groupe10.lab.
 ```
+
+![Figure 5](captures/05_zone_inverse_dig_x.png)
+
+*Figure 5 : résolution inverse (`dig -x`) des machines fixes.*
 
 ## 5. Intégration avec Kea
 
@@ -240,6 +262,10 @@ PING srv-web.groupe10.lab (192.168.10.20) 56(84) bytes of data.
 2 packets transmitted, 2 received, 0% packet loss
 ```
 
+![Figure 6](captures/06_kea_client1_dns_dhcp.png)
+
+*Figure 6 : options DNS reçues par client1, `resolv.conf`, nom court et `ping srv-web`.*
+
 Le bail est bien enregistré par Kea (API `lease4-get-all`) : `192.168.10.30`, MAC `02:00:00:10:00:30`, nom d'hôte `client1`.
 
 **Deux points pratiques.**
@@ -284,6 +310,10 @@ Sur ns1 : ajout de `test IN A 192.168.10.99` et serial `2026121001` → `2026121
 zone groupe10.lab/IN: refused notify from non-primary: 192.168.10.5#44559
 ```
 
+![Figure 7](captures/07_propagation_notify.png)
+
+*Figure 7 : modification de la zone sur ns1 : le notify part, mais ns2 reste à l'ancien serial (première tentative).*
+
 Explication : ns1 possède deux adresses sur le pont (.5 et .10) et envoyait ses notifications depuis **.5**, alors que ns2 n'accepte que le primaire **.10**. Correction dans les options de ns1 :
 
 ```
@@ -306,6 +336,10 @@ Ensuite, suppression de l'enregistrement `test` et serial `2026121003` : propaga
 192.168.10.11 : serial 2026121003 ; test.groupe10.lab -> []
 ```
 
+![Figure 8](captures/08_propagation_apres_correction.png)
+
+*Figure 8 : après la correction de `notify-source`, ns1 et ns2 sont au même serial et l'enregistrement de test a disparu des deux.*
+
 ### Tentative d'AXFR depuis le client
 
 ```
@@ -314,6 +348,10 @@ $ dig @192.168.10.10 groupe10.lab AXFR
 ```
 
 Journal de ns1 : `client 192.168.10.30#49380 (groupe10.lab): zone transfer 'groupe10.lab/AXFR/IN' denied`. Seul ns2 (192.168.10.11) est autorisé.
+
+![Figure 9](captures/09_axfr_refuse_depuis_client.png)
+
+*Figure 9 : AXFR depuis client1 refusé par ns1 (journal : `denied`).*
 
 ### Arrêt de ns1
 
@@ -330,6 +368,10 @@ $ dig @192.168.10.11 -x 192.168.10.20 +short
 srv-web.groupe10.lab.
 ```
 
+![Figure 10](captures/10_ns1_arrete_resolution_ns2.png)
+
+*Figure 10 : ns1 arrêté : la résolution passe par ns2.*
+
 La résolution continue grâce à ns2 (zone directe, alias CNAME et zone inverse). Le basculement est ici quasi instantané car ns1, arrêté, répond « port inaccessible » : la bibliothèque passe tout de suite au serveur suivant. Si ns1 était coupé du réseau sans répondre, le client attendrait un délai (5 s par défaut) avant d'essayer ns2. ns1 a été relancé après le test.
 
 ## 7. Sécurisation
@@ -344,6 +386,10 @@ sudo chown root:bind /etc/bind/transfer.key && sudo chmod 640 /etc/bind/transfer
 ```
 
 Le **secret n'est pas publié** : `config/transfer.key.exemple` montre le format.
+
+![Figure 11](captures/11_tsig_cle.png)
+
+*Figure 11 : création de la clé TSIG et droits du fichier (secret masqué).*
 
 Sur ns1, le transfert est limité à ceux qui possèdent la clé :
 
@@ -384,6 +430,10 @@ groupe10.lab.  3600 IN SOA ns1.groupe10.lab. admin.groupe10.lab. 2026121004 3600
 journal : transfer of 'groupe10.lab/IN': AXFR started: TSIG transfer-key (serial 2026121004)
 ```
 
+![Figure 12](captures/12_tsig_axfr_sans_et_avec_cle.png)
+
+*Figure 12 : AXFR sans clé (refusé) puis avec la clé TSIG (accepté, 13 enregistrements).*
+
 Mise à jour du secondaire avec la clé (serial `2026121004`, journal de ns2) :
 
 ```
@@ -391,6 +441,10 @@ zone groupe10.lab/IN: notify from 192.168.10.10#53633: serial 2026121004
 transfer of 'groupe10.lab/IN' from 192.168.10.10#53: connected using 192.168.10.10#53 TSIG transfer-key
 zone groupe10.lab/IN: transferred serial 2026121004: TSIG 'transfer-key'
 ```
+
+![Figure 13](captures/13_tsig_secondaire_mise_a_jour.png)
+
+*Figure 13 : ns2 se met à jour au serial 2026121004 avec la clé TSIG.*
 
 Ainsi, le transfert légitime (ns2) fonctionne avec la clé, le transfert sans clé est refusé. Nous avons dû passer la clé à `dig` avec `-y` : l'option `-k` fichier a répondu « permission denied » sur la lecture du fichier, cause non élucidée. Détail : le client dispose donc ici de la clé (c'est le principe : la clé fait office de mot de passe de transfert).
 
@@ -405,6 +459,10 @@ Ajout dans les options de ns1 et ns2 : `version "none";`
 ```
 
 (requête `dig @serveur version.bind CH TXT +short`.)
+
+![Figure 14](captures/14_version_masquee.png)
+
+*Figure 14 : version de BIND avant et après `version "none";`.*
 
 ### 7.3 Filtrage du port 53 (TCP et UDP) avec `ufw`
 
@@ -429,6 +487,10 @@ sudo ufw --force enable
 
 (plus les deux lignes IPv6 `DENY`). Le choix `default allow incoming` est volontaire : le TP demande de filtrer le port 53, pas de tout fermer, et cela évite de couper SSH ou noVNC sur des VM partagées. Pour revenir en arrière : `sudo ufw disable`.
 
+![Figure 15](captures/15_ufw_regles_ns1_ns2.png)
+
+*Figure 15 : règles `ufw` sur ns1 et ns2.*
+
 Vérifications :
 
 - **Autorisé** : depuis `client1` (LAN), `dig @192.168.10.10` et `@192.168.10.11` répondent, en UDP et en TCP, et `ping srv-web` fonctionne (le pont n'est pas filtré).
@@ -442,6 +504,18 @@ Vérifications :
   5 SRC=192.168.2.112 DST=192.168.2.115 PROTO=TCP DPT=53
   5 SRC=192.168.2.112 DST=192.168.2.115 PROTO=UDP DPT=53
 ```
+
+![Figure 16](captures/16_ufw_lan_toujours_autorise.png)
+
+*Figure 16 : depuis le LAN (client1), UDP, TCP et ping fonctionnent toujours.*
+
+![Figure 17](captures/17_ufw_blocage_et_journal.png)
+
+*Figure 17 : depuis le PC (réseau 192.168.2.x), le port 53 est bloqué (TCP refusé, UDP sans réponse).*
+
+![Figure 18](captures/18_ufw_journal_blocages.png)
+
+*Figure 18 : journal du noyau : paquets `UFW BLOCK` vers le port 53 sur ns1 et ns2.*
 
 Limite : BIND n'écoute de toute façon pas sur ces adresses (`listen-on`), donc le test montre que le pare-feu bloque et journalise, pas qu'il protège seul un service ouvert.
 
@@ -459,6 +533,10 @@ requêtes enregistrées : 7
       1 192.168.10.30 groupe10.lab AXFR
 ```
 
+![Figure 19](captures/19_journal_requetes_bind.png)
+
+*Figure 19 : journal des requêtes de BIND et classement des requêtes.*
+
 Événements de sécurité repérés dans le journal de ns1 (depuis le début des tests) :
 
 ```
@@ -467,6 +545,10 @@ AXFR avec clé TSIG : 1 (client 192.168.10.30, clé transfer-key)
 transferts terminés avec la clé : 2 (un pour ns2 = 192.168.10.11, un pour client1)
 notify refusés (ns2, avant la correction de notify-source) : 3
 ```
+
+![Figure 20](captures/20_journal_evenements_securite.png)
+
+*Figure 20 : événements de sécurité relevés dans les journaux (transferts refusés, transferts signés, notify refusés).*
 
 Commandes utiles : `grep 'query:'` pour les requêtes, `grep 'denied'` pour les transferts refusés, `grep 'TSIG'` pour les échanges signés, `grep 'refused notify'` pour les notifications non autorisées, `journalctl -k | grep 'UFW BLOCK'` pour le pare-feu. Le journal des requêtes a ensuite été désactivé (`rndc querylog off`) : il est volumineux et révèle ce que les utilisateurs consultent.
 
@@ -477,6 +559,7 @@ Commandes utiles : `grep 'query:'` pour les requêtes, `grep 'denied'` pour les 
 - **Résolution du client** : `resolv.conf` de `client1` écrit à la main avec les valeurs reçues par DHCP (voir 5).
 - **noVNC** : page et serveur vérifiés par HTTP et bannière RFB, pas de session graphique ouverte.
 - **Pare-feu** : seul le port 53 est filtré (voir 7.3).
+- **Captures** : rendus de terminal des sorties réelles, pas des copies d'écran brutes (voir la note avant la partie 2).
 - **Débits** : un seul client simulé, quelques requêtes ; les durées de requête (396 ms puis 1 ms) sont indicatives.
 
 ## 9. Fichiers du dossier
@@ -485,5 +568,6 @@ Commandes utiles : `grep 'query:'` pour les requêtes, `grep 'denied'` pour les 
 - `config/ns2/` : `named.conf.options`, `named.conf.local`
 - `config/kea/kea-dhcp4.conf` (mot de passe de la base remplacé par `<mot_de_passe_base_kea>`)
 - `config/transfer.key.exemple` (format de la clé TSIG, secret non publié)
+- `captures/` : 20 images (rendus de terminal des sorties réelles, numérotées dans l'ordre du rapport)
 - `scripts/creer_client1.sh` : recrée le poste `client1`
 - `TP_DNS_BIND9_etapes.pdf` : fiche d'étapes d'un TP DNS précédent (zone `glsi.local`), avec commandes copiables
