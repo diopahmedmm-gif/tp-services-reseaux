@@ -577,8 +577,10 @@ test_dhcp() {
   local SUDO=""
   if [ "$(id -u)" -ne 0 ]; then
     SUDO=sudo
-    if ! sudo -n true 2>/dev/null; then out "           (nmap envoie un DHCPDISCOVER en broadcast : sudo demande votre mot de passe)"; fi
-    sudo -v || { res SKIP DHCP-02 "droits administrateur refuses"; return; }
+    if ! sudo -n true 2>/dev/null; then      # sudo sans mot de passe ? sinon on le demande (sudo -v ignore NOPASSWD)
+      out "           (nmap envoie un DHCPDISCOVER en broadcast : sudo demande votre mot de passe)"
+      sudo -v || { res SKIP DHCP-02 "droits administrateur refuses"; return; }
+    fi
   fi
   local raw; raw="$($SUDO nmap --script broadcast-dhcp-discover -e "$iface" 2>&1)"
   local ips srvs

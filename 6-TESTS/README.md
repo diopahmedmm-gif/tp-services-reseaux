@@ -28,10 +28,9 @@ Les tests DNS et DHCP exigent que le client soit sur le réseau du laboratoire (
 ## Ce qui a été vérifié
 
 - Syntaxe (`bash -n`), fichier en ASCII avec fins de ligne Unix.
-- Exécution complète (43 tests, 0 échec) sur un **laboratoire de test** de quatre conteneurs Docker Ubuntu 24.04 qui reproduit ns1, ns2, Kea et un client, avec
-  les fichiers BIND et Kea de ce dépôt et de vrais `sshd`, Apache, MariaDB, websockify et xrdp.
-- Cas d'échec provoqués (ns2 arrêté, compte SSH inexistant, aucun serveur RDP) : bien détectés, code de sortie 1.
+- **Sur les vraies VM (17 décembre)**, avec la VM Debian comme client et la VM Ubuntu comme serveur : 39 OK, 1 ÉCHEC, 1 ATTENTION, 2 IGNORÉS. Les services testés étaient les vrais : BIND (ns1, ns2, clé TSIG), Kea, SSH, Apache, MariaDB, TigerVNC et noVNC, et le serveur RDP de VirtualBox (activé quelques minutes seulement).
+  Le tunnel SSH vers VNC donne 6 OK sur 6 quand la VM Debian est prise comme serveur.
+- **Un vrai constat** : le test SSH-11 échoue, car MariaDB écoute sur `0.0.0.0` sur le serveur (`bind-address` dans `/etc/mysql/mariadb.conf.d/50-server.cnf`), alors que le rapport du TP SSH écrit qu'elle n'écoute que sur `127.0.0.1`. Correction : `bind-address = 127.0.0.1` puis `sudo systemctl restart mariadb`.
+- Pannes provoquées sur un laboratoire de test Docker (ns2 arrêté, compte SSH inexistant, aucun serveur RDP) : bien détectées, code de sortie 1. Trois défauts du script ont été trouvés et corrigés pendant les essais (laboratoire et vraies VM).
 
-**Limites.** Le script n'a pas été exécuté sur les vraies machines virtuelles de ces TP. Le serveur VNC du laboratoire de test est simulé (bannière RFB), et le sondage RDP
-a été vérifié contre `xrdp`, pas contre le serveur RDP de VirtualBox. Les tests marqués « manuel » dans le PDF (pare-feu `ufw`, journaux, réservation par adresse MAC,
-cycle DORA, sessions graphiques) ne sont pas automatisés.
+**Limites.** Aucune machine Ubuntu cliente n'était disponible : c'est la VM Debian qui a joué le client. Non vérifiés : la requête SQL SSH-10b (il faut `DB_USER` et `DB_PASS`), DNS-17 avec un client réglé par le DHCP du lab, le passage de `sudo` avec saisie du mot de passe, et les tests marqués « manuel » dans le PDF (pare-feu `ufw`, journaux, réservation par adresse MAC, cycle DORA, sessions graphiques), qui ne sont pas automatisés.
