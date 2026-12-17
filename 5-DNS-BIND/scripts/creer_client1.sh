@@ -2,7 +2,7 @@
 # creer_client1.sh - recree "client1", le poste client simule sur ns1 (Ubuntu) : un namespace reseau
 # relie au pont br-lab par une paire veth, qui obtient son adresse du serveur Kea par DHCP.
 # A lancer avec sudo. Le namespace ne survit pas a un redemarrage de la VM : relancer ce script.
-# NB : ces commandes reprennent celles executees a la main pendant le TP ; le script lui-meme n'a pas ete rejoue tel quel.
+# NB : ces commandes sont celles executees a la main pendant le TP ; le script a ete rejoue tel quel le 15 decembre, apres un redemarrage de la VM.
 set -e
 ip netns del client1 2>/dev/null || true
 ip link del veth-br1 2>/dev/null || true
